@@ -1,5 +1,7 @@
 # Courier AI
 
+Live app: https://courier-ai-nf6ucfy9zcetkfla2mmnsa.streamlit.app
+
 A courier agent delivers a package across a 10x10 city grid with walls and moving traffic. It combines A* search (route planning) with Q-learning (reinforcement learning) that learns to avoid traffic. A Streamlit app lets you watch an episode tick by tick and compare the two agents.
 
 Project for CSAI-3210 Introduction to AI, Webster University in Tashkent, Fall 2026.
