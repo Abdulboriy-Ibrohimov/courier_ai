@@ -18,3 +18,5 @@ Observations:
 - Possible bug: after pressing "Compare both agents", the map from the last episode disappears and shows a broken image icon until "Run episode" is pressed again.
 - In the comparison chart, "Timed out" is red and "Crashed" is dark blue, while red means traffic on the map; swapping these colors would read more naturally.
 - README "Planned" still lists deployment on Streamlit Community Cloud, but the app is already deployed.
+
+Retraining: I downloaded the repo and ran `python train.py` locally. It finished with 187 states, the same as the committed `qtable.json`, and the new Q-table is identical to it, so the results above are reproducible.
