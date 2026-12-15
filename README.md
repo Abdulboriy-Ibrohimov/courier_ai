@@ -49,3 +49,7 @@ Larger grids, hazards that chase the courier, a stronger baseline (A* that treat
 ## Team
 
 Abdulboriy Ibrohimov and Artyom Rafikov.
+
+### Contributions
+
+- **Artyom Rafikov:** tested the live app (seeds 10002, 10004, 10006 and the 100-map comparison at 1, 3 and 6 hazards), checked the results against the README, and reported issues in [TESTING.md](TESTING.md).
