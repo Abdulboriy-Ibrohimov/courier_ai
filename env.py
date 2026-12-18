@@ -1,5 +1,5 @@
 import random, heapq
-from collections import defaultdict
+from collections import deque
 
 N = 10
 MAXT = 60
@@ -46,8 +46,54 @@ class CourierEnv:
         return None
 
 
-def astar(walls, s, g):
-    openh = [(abs(s[0] - g[0]) + abs(s[1] - g[1]), 0, s)]
+def neighbors(walls, p):
+    """Yield open neighbors in the grid."""
+    for dr, dc in DIRS:
+        q = (p[0] + dr, p[1] + dc)
+        if 0 <= q[0] < N and 0 <= q[1] < N and q not in walls:
+            yield q
+
+
+def manhattan(p, g):
+    return abs(p[0] - g[0]) + abs(p[1] - g[1])
+
+
+def bfs(walls, s, g):
+    """Find a shortest path by exploring the wall map in FIFO order."""
+    queue = deque([s])
+    depth = {s: 0}
+    while queue:
+        p = queue.popleft()
+        if p == g:
+            # Only break ties during reconstruction. The original unit-cost
+            # A* expanded equal-depth predecessors by Manhattan distance, then cell.
+            path = [g]
+            while p != s:
+                previous = (q for q in neighbors(walls, p) if depth.get(q) == depth[p] - 1)
+                p = min(previous, key=lambda q: (manhattan(q, g), q))
+                path.append(p)
+            return path[::-1]
+        for q in neighbors(walls, p):
+            if q not in depth:
+                depth[q] = depth[p] + 1
+                queue.append(q)
+    return None
+
+
+def traffic_cost(hazards, direct=10, adjacent=5):
+    """Return entry costs for this tick, using the largest applicable penalty."""
+    costs = {}
+    for r, c in hazards:
+        for dr, dc in DIRS:
+            costs[(r + dr, c + dc)] = 1 + adjacent
+    for h in hazards:
+        costs[h] = 1 + direct
+    return lambda cell: costs.get(cell, 1)
+
+
+def astar(walls, s, g, cost=None):
+    """Minimize entry costs (at least one per step) using a Manhattan heuristic."""
+    openh = [(manhattan(s, g), 0, s)]
     best = {s: 0}
     parent = {}
     while openh:
@@ -58,17 +104,23 @@ def astar(walls, s, g):
                 p = parent[p]
                 path.append(p)
             return path[::-1]
-        for d in DIRS:
-            q = (p[0] + d[0], p[1] + d[1])
-            if 0 <= q[0] < N and 0 <= q[1] < N and q not in walls and gc + 1 < best.get(q, 1e9):
-                best[q] = gc + 1
+        if gc != best[p]:
+            continue
+        for q in neighbors(walls, p):
+            new_cost = gc + (1 if cost is None else cost(q))
+            if q not in best or new_cost < best[q]:
+                best[q] = new_cost
                 parent[q] = p
-                heapq.heappush(openh, (gc + 1 + abs(q[0] - g[0]) + abs(q[1] - g[1]), gc + 1, q))
+                heapq.heappush(openh, (new_cost + manhattan(q, g), new_cost, q))
     return None
 
 
 def astar_action(env):
-    path = astar(env.walls, env.pos, env.goal)
+    """Keep the original walls-only move and distance for the trained Q-table."""
+    return route_action(astar(env.walls, env.pos, env.goal))
+
+
+def route_action(path):
     if not path or len(path) < 2:
         return 0, 0
     d = (path[1][0] - path[0][0], path[1][1] - path[0][1])

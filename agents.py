@@ -3,7 +3,7 @@
 A "policy" is a function that takes the environment and returns a move (0=U, 1=D, 2=L, 3=R).
 """
 import json
-from env import CourierEnv, astar, astar_action, state, run_episode
+from env import CourierEnv, astar, astar_action, bfs, route_action, run_episode, state, traffic_cost
 
 
 def load_q(path="qtable.json"):
@@ -12,14 +12,24 @@ def load_q(path="qtable.json"):
     return {tuple(int(x) for x in k.split(",")): v for k, v in raw.items()}
 
 
+def bfs_policy(env):
+    """Follow the shortest walls-only route, replanning every tick."""
+    return route_action(bfs(env.walls, env.pos, env.goal))[0]
+
+
+def traffic_route(env):
+    """Plan around current traffic, falling back to the shortest route."""
+    path = astar(env.walls, env.pos, env.goal, traffic_cost(env.haz))
+    return path or bfs(env.walls, env.pos, env.goal)
+
+
 def astar_policy(env):
-    """Baseline: always follow the shortest path. Ignores traffic."""
-    return astar_action(env)[0]
+    """Replan each tick with higher costs on and beside traffic."""
+    return route_action(traffic_route(env))[0]
 
 
 def make_q_policy(Q):
-    """A* + Q-learning: pick the move with the highest learned value.
-    If the situation was never seen in training, fall back to A*'s move."""
+    """Use learned move values with the walls-only route as hint and fallback."""
     def policy(env):
         q = Q.get(state(env))
         if q is None or max(q) == min(q):
@@ -35,10 +45,12 @@ def play(seed, n_hazards, policy):
     frames = []
     outcome = None
     while outcome is None:
+        shortest = bfs(env.walls, env.pos, env.goal)
+        path = traffic_route(env) if policy is astar_policy else shortest
         move = policy(env)
         frames.append({"t": env.t, "pos": env.pos, "haz": list(env.haz),
-                       "path": astar(env.walls, env.pos, env.goal) or [],
-                       "move": move, "astar_move": astar_action(env)[0]})
+                       "path": path or [],
+                       "move": move, "astar_move": route_action(shortest)[0]})
         outcome = env.step(move)
     frames.append({"t": env.t, "pos": env.pos, "haz": list(env.haz), "path": [],
                    "move": None, "astar_move": None})

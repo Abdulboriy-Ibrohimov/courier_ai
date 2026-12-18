@@ -7,11 +7,11 @@ import pandas as pd
 import streamlit as st
 
 from env import N, DNAME
-from agents import load_q, astar_policy, make_q_policy, play, evaluate
+from agents import load_q, bfs_policy, astar_policy, make_q_policy, play, evaluate
 
 st.set_page_config(page_title="Courier AI", layout="wide")
 
-AGENTS = ["A* only", "A* + Q-learning"]
+AGENTS = ["Shortest path (BFS)", "A* (traffic-aware)", "A* + Q-learning"]
 RESULT_TEXT = {"delivered": "DELIVERED", "crash": "CRASHED into traffic", "timeout": "TIMED OUT (60 ticks)"}
 
 
@@ -21,12 +21,16 @@ def get_q():
 
 
 def get_policy(name):
-    return astar_policy if name == "A* only" else make_q_policy(get_q())
+    if name == AGENTS[0]:
+        return bfs_policy
+    if name == AGENTS[1]:
+        return astar_policy
+    return make_q_policy(get_q())
 
 
 @st.cache_data(show_spinner=False)
 def compare(n_maps, n_hazards):
-    """Both agents on the same unseen maps (seeds 10000+, never used in training)."""
+    """All three agents on the same unseen maps (seeds 10000+, never used in training)."""
     seeds = range(10000, 10000 + n_maps)
     rows = {}
     for name in AGENTS:
@@ -66,7 +70,7 @@ def show(placeholder, frames, i, walls, goal):
 
 
 st.title("Courier AI")
-st.caption("Watch A* search and Q-learning deliver a package across a city with moving traffic.")
+st.caption("Compare BFS, traffic-aware A* and A* + Q-learning on the same city maps.")
 st.warning("Simulation only: the map is generated and the traffic moves randomly. "
            "This is not a real routing or vehicle-control tool.")
 
@@ -78,7 +82,7 @@ with st.sidebar:
     run = st.button("Run episode", type="primary", width="stretch")
     st.divider()
     n_maps = st.number_input("Maps to compare agents on", min_value=10, max_value=500, value=100, step=10)
-    do_compare = st.button("Compare both agents", width="stretch")
+    do_compare = st.button("Compare all agents", width="stretch")
 
 if run:
     try:
@@ -102,7 +106,8 @@ if "run" in st.session_state:
                 time.sleep(0.3)
         else:
             show(grid, frames, i, R["walls"], R["goal"])
-        st.caption("Blue dots: A* path from the courier's current cell. Red: traffic. Dark circle: courier.")
+        route = "traffic-aware route" if R["agent"] == AGENTS[1] else "shortest-path route ignoring traffic"
+        st.caption(f"Blue dots show the {route}. Red circles show traffic. The dark circle is the courier.")
     with right:
         st.subheader("Output")
         st.markdown(f"**Result: {RESULT_TEXT[R['outcome']]}**")
@@ -110,8 +115,10 @@ if "run" in st.session_state:
         st.write(f"Steps taken: {R['steps']}")
         f = frames[i]
         if f["move"] is not None:
-            same = "same as A*" if f["move"] == f["astar_move"] else "different from A*"
-            st.write(f"Tick {f['t']}: move **{DNAME[f['move']]}** (A* says {DNAME[f['astar_move']]}, {same})")
+            st.write(f"Tick {f['t']}: move **{DNAME[f['move']]}**")
+            if R["agent"] != AGENTS[0]:
+                match = "matches" if f["move"] == f["astar_move"] else "differs from"
+                st.write(f"This move {match} the shortest-path suggestion ({DNAME[f['astar_move']]}).")
         else:
             st.write(f"Tick {f['t']}: end of episode")
 else:
@@ -119,7 +126,7 @@ else:
 
 if do_compare:
     try:
-        with st.spinner(f"Running both agents on {int(n_maps)} unseen maps..."):
+        with st.spinner("Running all agents..."):
             st.session_state["cmp"] = (int(n_maps), n_haz, compare(int(n_maps), n_haz))
     except FileNotFoundError:
         st.error("qtable.json not found. Run `python train.py` once to create it.")
