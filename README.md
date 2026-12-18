@@ -8,8 +8,6 @@ Project for CSAI-3210 Introduction to AI, Webster University in Tashkent, Fall 2
 
 > Simulation only: maps are generated and traffic moves randomly. This is not a real routing or vehicle-control tool.
 
-**Update:** A* is now a real traffic-aware A*, and the old behaviour is a separate shortest-path (BFS) agent. See [A_STAR_UPDATE.md](A_STAR_UPDATE.md).
-
 ## How it works
 
 All three agents choose a move each tick. The courier moves first, then traffic moves randomly. A collision ends the run, and the courier has 60 ticks to reach the depot.
